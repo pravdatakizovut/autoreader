@@ -14,6 +14,8 @@ const defaultSettings: ReaderSettings = {
   smartPauses: true,
   focusLetter: true,
   fontScale: 4.5,
+  theme: 'dark',
+  accent: 'coral',
 }
 
 function loadSettings(): ReaderSettings {

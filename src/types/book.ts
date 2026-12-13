@@ -28,11 +28,16 @@ export interface ReadingProgress {
   updatedAt: number
 }
 
+export type ReaderTheme = 'dark' | 'light'
+export type ReaderAccent = 'coral' | 'amber' | 'sky' | 'rose' | 'violet'
+
 export interface ReaderSettings {
   wpm: number
   smartPauses: boolean
   focusLetter: boolean
   fontScale: number
+  theme: ReaderTheme
+  accent: ReaderAccent
 }
 
 export interface ParsedBook {

@@ -2,19 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
   Gauge,
   Minus,
+  Moon,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  RotateCw,
+  Sun,
   Timer,
 } from 'lucide-react'
 import { saveProgress } from '@/lib/library'
-import type { Book, ReaderSettings, WordToken } from '@/types/book'
+import type { Book, ReaderAccent, ReaderSettings, WordToken } from '@/types/book'
 
 interface ReaderProps {
   book: Book
@@ -45,6 +49,19 @@ function splitAtFocusLetter(text: string) {
     suffix: text.slice(characterIndex + 1),
   }
 }
+
+const accentOptions: Array<{
+  id: ReaderAccent
+  label: string
+  light: string
+  dark: string
+}> = [
+  { id: 'coral', label: 'Коралловый', light: '#c2410c', dark: '#fb923c' },
+  { id: 'amber', label: 'Янтарный', light: '#a16207', dark: '#facc15' },
+  { id: 'sky', label: 'Небесный', light: '#0369a1', dark: '#38bdf8' },
+  { id: 'rose', label: 'Розовый', light: '#be123c', dark: '#fb7185' },
+  { id: 'violet', label: 'Фиолетовый', light: '#6d28d9', dark: '#c4b5fd' },
+]
 
 export function Reader({ book, initialIndex, settings, onSettings, onBack }: ReaderProps) {
   const [index, setIndex] = useState(() => Math.min(initialIndex, book.words.length - 1))
@@ -159,9 +176,13 @@ export function Reader({ book, initialIndex, settings, onSettings, onBack }: Rea
   const wordStyle = {
     '--reader-font-size': `${settings.fontScale / Math.max(1, word.text.length / 20)}rem`,
   } as CSSProperties
+  const activeAccent = accentOptions.find((option) => option.id === settings.accent) ?? accentOptions[0]
+  const readerStyle = {
+    '--word-accent': activeAccent[settings.theme],
+  } as CSSProperties
 
   return (
-    <main className="reader-shell">
+    <main className="reader-shell" data-theme={settings.theme} style={readerStyle}>
       <header className="reader-header">
         <button className="reader-back" type="button" onClick={onBack} aria-label="Библиотека">
           <ArrowLeft size={19} /> <span>Библиотека</span>
@@ -170,24 +191,39 @@ export function Reader({ book, initialIndex, settings, onSettings, onBack }: Rea
           <strong>{book.title}</strong>
           <span>{book.author}</span>
         </div>
-        <div className="reader-local"><Check size={16} /> Позиция сохранена</div>
+        <div className="reader-header-actions">
+          <div className="reader-local"><Check size={16} /> <span>Позиция сохранена</span></div>
+          <button
+            className="theme-toggle"
+            type="button"
+            onClick={() => onSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' })}
+            aria-label={settings.theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+            title={settings.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+          >
+            {settings.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{settings.theme === 'dark' ? 'Светлая' : 'Тёмная'}</span>
+          </button>
+        </div>
       </header>
 
       <section className="reader-content" aria-label="Экран чтения">
         <div className="reader-chapter-row">
           <span>Глава {chapterIndex + 1} из {book.chapters.length}</span>
-          <select
-            aria-label="Выбрать главу"
-            value={chapterIndex}
-            onChange={(event) => {
-              setPlaying(false)
-              goTo(book.chapters[Number(event.target.value)].startIndex)
-            }}
-          >
-            {book.chapters.map((item, itemIndex) => (
-              <option key={`${item.startIndex}-${item.title}`} value={itemIndex}>{item.title}</option>
-            ))}
-          </select>
+          <div className="chapter-select">
+            <select
+              aria-label="Выбрать главу"
+              value={chapterIndex}
+              onChange={(event) => {
+                setPlaying(false)
+                goTo(book.chapters[Number(event.target.value)].startIndex)
+              }}
+            >
+              {book.chapters.map((item, itemIndex) => (
+                <option key={`${item.startIndex}-${item.title}`} value={itemIndex}>{item.title}</option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
         </div>
 
         <div className="word-stage">
@@ -210,8 +246,8 @@ export function Reader({ book, initialIndex, settings, onSettings, onBack }: Rea
 
         <div className="reader-controls">
           <div className="playback-row">
-            <button className="reader-icon-button" type="button" onClick={() => goTo(indexRef.current - 10)} disabled={index === 0} aria-label="Назад на 10 слов" title="Назад на 10 слов">
-              <RotateCcw size={21} />
+            <button className="reader-icon-button seek-button" type="button" onClick={() => goTo(indexRef.current - 10)} disabled={index === 0} aria-label="Назад на 10 слов" title="Назад на 10 слов">
+              <RotateCcw size={18} />
               <span>10</span>
             </button>
             <button className="reader-icon-button chapter-skip" type="button" onClick={() => goTo(chapterIndex > 0 ? book.chapters[chapterIndex - 1].startIndex : 0)} disabled={index === 0} aria-label="Предыдущая глава" title="Предыдущая глава">
@@ -223,8 +259,8 @@ export function Reader({ book, initialIndex, settings, onSettings, onBack }: Rea
             <button className="reader-icon-button chapter-skip" type="button" onClick={() => goTo(chapterIndex < book.chapters.length - 1 ? book.chapters[chapterIndex + 1].startIndex : book.words.length - 1)} disabled={isFinished} aria-label="Следующая глава" title="Следующая глава">
               <ChevronRight size={24} />
             </button>
-            <button className="reader-icon-button" type="button" onClick={() => goTo(indexRef.current + 10)} disabled={isFinished} aria-label="Вперёд на 10 слов" title="Вперёд на 10 слов">
-              <RotateCcw className="forward-icon" size={21} />
+            <button className="reader-icon-button seek-button" type="button" onClick={() => goTo(indexRef.current + 10)} disabled={isFinished} aria-label="Вперёд на 10 слов" title="Вперёд на 10 слов">
+              <RotateCw size={18} />
               <span>10</span>
             </button>
           </div>
@@ -269,6 +305,25 @@ export function Reader({ book, initialIndex, settings, onSettings, onBack }: Rea
                 <button type="button" onClick={() => onSettings({ ...settings, fontScale: Math.max(3, settings.fontScale - 0.25) })} disabled={settings.fontScale <= 3} aria-label="Уменьшить шрифт">A−</button>
                 <button type="button" onClick={() => onSettings({ ...settings, fontScale: Math.min(6, settings.fontScale + 0.25) })} disabled={settings.fontScale >= 6} aria-label="Увеличить шрифт">A+</button>
               </div>
+            </div>
+          </div>
+          <div className="accent-picker" role="group" aria-label="Цвет опорной буквы">
+            <span>Цвет буквы</span>
+            <div className="accent-options">
+              {accentOptions.map((option) => (
+                <button
+                  key={option.id}
+                  className={settings.accent === option.id ? 'is-selected' : ''}
+                  style={{ '--swatch-color': option[settings.theme] } as CSSProperties}
+                  type="button"
+                  onClick={() => onSettings({ ...settings, accent: option.id })}
+                  aria-label={`Цвет опорной буквы: ${option.label}`}
+                  aria-pressed={settings.accent === option.id}
+                  title={option.label}
+                >
+                  {settings.accent === option.id && <Check size={14} strokeWidth={3} />}
+                </button>
+              ))}
             </div>
           </div>
           <p className="keyboard-hint"><kbd>Пробел</kbd> пауза <i /> <kbd>←</kbd><kbd>→</kbd> навигация <i /> <kbd>↑</kbd><kbd>↓</kbd> темп</p>

@@ -24,8 +24,11 @@ export function BookCard({ book, progress, onOpen, onDelete }: BookCardProps) {
   useEffect(() => {
     if (!book.cover) return
     const url = URL.createObjectURL(book.cover)
-    setCoverUrl(url)
-    return () => URL.revokeObjectURL(url)
+    const timeout = setTimeout(() => setCoverUrl(url), 0)
+    return () => {
+      clearTimeout(timeout)
+      URL.revokeObjectURL(url)
+    }
   }, [book.cover])
 
   return (
